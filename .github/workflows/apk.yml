@@ -18,6 +18,8 @@ jobs:
         run: |
           mkdir -p app/src/main/assets app/src/main/java/com/exemple/friandises
           cp index.html app/src/main/assets/
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -41,7 +43,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.VIBRATE"/>
-            <application android:label="Friandises" android:theme="@android:style/Theme.Material.NoActionBar">
+            <application android:icon="@mipmap/ic_launcher" android:label="Friandises" android:theme="@android:style/Theme.Material.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN"/>
