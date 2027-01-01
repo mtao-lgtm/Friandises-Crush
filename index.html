@@ -31,6 +31,7 @@ h1{margin:0;font:800 36px 'Baloo 2',sans-serif;color:#ffe17a;text-shadow:0 4px #
 #msg{min-height:52px;margin:24px 0 8px}
 button{font:800 20px 'Baloo 2',sans-serif;border:0;border-radius:30px;padding:10px 34px;background:#ffe17a;color:#3a1761;box-shadow:0 5px #b8439a}
 button.small{padding:10px 16px;font-size:18px}
+input.lvl{width:76px;font:800 20px 'Baloo 2',sans-serif;border-radius:10px;border:2px solid #ffe17a;background:#1d0a30;color:#ffe17a;text-align:center;padding:6px 4px;user-select:text}
 </style>
 </head>
 <body>
@@ -78,23 +79,39 @@ function startMusic(){
     if(tune[i]){note(tune[i],.55,'sine',.05);note(tune[i]*2,.15,'sine',.01)}
   },260);
 }
+
+/* ===== VOIX : pont natif AndroidTTS (APK) + fallback Web Speech (navigateur) ===== */
+function speakFr(text,big=false){
+  if(muted)return false;
+  const rate=big?1.0:1.15,pitch=big?1.7:1.4;
+  if(window.AndroidTTS&&typeof window.AndroidTTS.speak==='function'){
+    try{window.AndroidTTS.speak(text,rate,pitch);return true}catch(e){}
+  }
+  if(window.speechSynthesis){
+    try{
+      const u=new SpeechSynthesisUtterance(text);
+      u.lang='fr-FR';u.pitch=pitch;u.rate=rate;u.volume=1;
+      const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('fr'));if(v)u.voice=v;
+      speechSynthesis.cancel();speechSynthesis.speak(u);return true;
+    }catch(e){}
+  }
+  return false;
+}
 function cheer(chain,size){
-  if(muted||!window.speechSynthesis||(chain<2&&size<5))return;
+  if(muted||(chain<2&&size<5))return;
   const big=size>9||chain>3;
   const list=big?['Waouh ! Incroyable !','Spectaculaire !','Mais quel talent !']:['Super !','Génial !','Waouh !','Bravo !'];
-  const u=new SpeechSynthesisUtterance(list[Math.random()*list.length|0]);
-  u.lang='fr-FR';u.pitch=big?1.7:1.4;u.rate=big?1:1.15;u.volume=1;
-  const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('fr'));if(v)u.voice=v;
-  speechSynthesis.cancel();speechSynthesis.speak(u);
+  speakFr(list[Math.random()*list.length|0],big);
 }
 function testVoice(){
-  if(!window.speechSynthesis){msg.textContent='La voix n’est pas disponible ici. Essaie dans Safari ou Chrome.';return}
-  muted=false;msg.textContent='Test de la voix…';
-  const u=new SpeechSynthesisUtterance('Super ! C’est parti !');u.lang='fr-FR';u.pitch=1.5;
-  let heard=false;u.onstart=()=>{heard=true;msg.textContent='Voix activée !'};
-  speechSynthesis.cancel();speechSynthesis.resume();speechSynthesis.speak(u);
-  setTimeout(()=>{if(!heard)msg.textContent='La voix est bloquée ici. Essaie dans Safari ou Chrome.'},2500);
+  muted=false;
+  msg.textContent='Test… AndroidTTS='+!!window.AndroidTTS+' | speechSynthesis='+!!window.speechSynthesis;
+  const ok=speakFr('Super ! C’est parti !',true);
+  setTimeout(()=>{
+    msg.textContent+=' | ok='+ok+(ok?'':' (aucun moteur voix)');
+  },600);
 }
+
 let streak=0,lastHit=0;
 function party(){
   const now=Date.now();streak=now-lastHit<5000?streak+1:1;lastHit=now;
@@ -349,31 +366,23 @@ function fail(){
   level = Math.max(0, level - drop);
   saveLevel();
 }
-/* ===== NOUVEAU : Exporter / Importer le niveau ===== */
+/* ===== Exporter / Importer par champ texte (pas de prompt() : bloqué en WebView) ===== */
 function exportLvl(){
   const current = level + 1;
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(String(current)).then(()=>{
-      msg.innerHTML='📋 Niveau <b>'+current+'</b> copié dans le presse-papier !<br><small>Note-le quelque part, puis Importe après réinstallation.</small>';
-    }).catch(()=>{
-      const v = prompt('Ton niveau actuel (note-le) :', current);
-    });
-  } else {
-    prompt('Ton niveau actuel (note-le) :', current);
-  }
+  msg.innerHTML = '📋 Ton niveau : <input class="lvl" id="lvlOut" readonly value="'+current+'"> <small>(appuie sur le champ pour le sélectionner)</small>';
+  const i=document.getElementById('lvlOut');
+  if(i){ i.focus(); i.select(); setTimeout(()=>i.select(),100); }
 }
 function importLvl(){
-  const v = prompt('Entre ton niveau (1 à 500) :', level + 1);
-  if(v === null) return;
-  const n = parseInt(v, 10);
-  if(isNaN(n) || n < 1 || n > 500){
-    msg.textContent = 'Numéro invalide (1 à 500).';
-    return;
-  }
-  level = n - 1;
-  saveLevel();
-  start();
-  msg.textContent = 'Niveau ' + n + ' importé !';
+  msg.innerHTML = '📥 Entre ton niveau : <input class="lvl" id="lvlIn" type="number" min="1" max="500" value="'+(level+1)+'"> <button class="small" onclick="doImport()">OK</button>';
+  const i=document.getElementById('lvlIn');
+  if(i){ i.focus(); setTimeout(()=>i.select(),100); }
+}
+function doImport(){
+  const el=document.getElementById('lvlIn');
+  const n=parseInt(el?el.value:'',10);
+  if(isNaN(n)||n<1||n>500){ msg.textContent='Numéro invalide (1 à 500).'; return; }
+  level=n-1; saveLevel(); start(); msg.textContent='Niveau '+n+' importé !';
 }
 document.getElementById('again').onclick=()=>{
   if(busy&&moves)return;
