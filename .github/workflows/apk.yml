@@ -34,8 +34,8 @@ jobs:
               applicationId 'com.exemple.friandises'
               minSdk 26
               targetSdk 34
-              versionCode 1
-              versionName '1.0'
+              versionCode 2
+              versionName '1.1'
             }
           }
           EOF
@@ -43,6 +43,11 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.VIBRATE"/>
+            <queries>
+              <intent>
+                <action android:name="android.intent.action.TTS_SERVICE"/>
+              </intent>
+            </queries>
             <application android:icon="@mipmap/ic_launcher" android:label="Friandises" android:theme="@android:style/Theme.Material.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
                 <intent-filter>
@@ -57,16 +62,78 @@ jobs:
           package com.exemple.friandises;
           import android.app.Activity;
           import android.os.Bundle;
+          import android.speech.tts.TextToSpeech;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
+          import java.util.Locale;
+
           public class MainActivity extends Activity {
+            private WebView web;
+            private TextToSpeech tts;
+            private volatile boolean ttsReady = false;
+            private String pendingText = null;
+            private float pendingRate = 1.1f;
+            private float pendingPitch = 1.4f;
+
             @Override protected void onCreate(Bundle state) {
               super.onCreate(state);
-              WebView web = new WebView(this);
+              web = new WebView(this);
               web.getSettings().setJavaScriptEnabled(true);
               web.getSettings().setDomStorageEnabled(true);
               web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+
+              tts = new TextToSpeech(this, status -> {
+                runOnUiThread(() -> {
+                  if (status == TextToSpeech.SUCCESS) {
+                    ttsReady = true;
+                    tts.setLanguage(Locale.FRENCH);
+                    if (pendingText != null) {
+                      speakNow(pendingText, pendingRate, pendingPitch);
+                      pendingText = null;
+                    }
+                  }
+                });
+              });
+
+              web.addJavascriptInterface(new TtsBridge(), "AndroidTTS");
               web.loadUrl("file:///android_asset/index.html");
               setContentView(web);
+            }
+
+            private void speakNow(String text, float rate, float pitch) {
+              if (tts == null || !ttsReady) return;
+              tts.setLanguage(Locale.FRENCH);
+              tts.setSpeechRate(rate);
+              tts.setPitch(pitch);
+              tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friandises-tts");
+            }
+
+            class TtsBridge {
+              @JavascriptInterface
+              public void speak(String text, float rate, float pitch) {
+                runOnUiThread(() -> {
+                  if (!ttsReady) {
+                    pendingText = text;
+                    pendingRate = rate;
+                    pendingPitch = pitch;
+                    return;
+                  }
+                  speakNow(text, rate, pitch);
+                });
+              }
+
+              @JavascriptInterface
+              public boolean isReady() {
+                return ttsReady;
+              }
+            }
+
+            @Override protected void onDestroy() {
+              if (tts != null) {
+                tts.stop();
+                tts.shutdown();
+              }
+              super.onDestroy();
             }
           }
           EOF
