@@ -97,12 +97,46 @@ function speakFr(text,big=false){
   }
   return false;
 }
+
+/* ===== PHRASES DE FÉLICITATIONS ===== */
 function cheer(chain,size){
   if(muted||(chain<2&&size<5))return;
   const big=size>9||chain>3;
-  const list=big?['Waouh ! Incroyable !','Spectaculaire !','Mais quel talent !']:['Super !','Génial !','Waouh !','Bravo !'];
-  speakFr(list[Math.random()*list.length|0],big);
+
+  const small=[
+    "Waouh, tu déchires !",
+    "T'es au top !",
+    "Ah ouais, tu déglingues !",
+    "Bravo, c'est magnifique !",
+    "Trop fort !",
+    "Génial !",
+    "Joli coup !",
+    "Ouiii ! Continue comme ça !",
+    "Eh beh, quelle classe !",
+    "Tu gères grave !",
+    "Pas mal du tout !",
+    "Encore ! Encore !"
+  ];
+
+  const huge=[
+    "J'ai jamais vu ça !",
+    "T'es un génie !",
+    "Mais tu viens de quelle planète ?!",
+    "T'es le boss !",
+    "Incroyable ! Tu es une machine !",
+    "Oh la la, c'est du grand art !",
+    "Tu es inarrêtable !",
+    "C'est quoi ce niveau de dingue ?!",
+    "Personne ne peut t'arrêter !",
+    "Chapeau bas, maestro !",
+    "Mais c'est pas possible d'être aussi fort !"
+  ];
+
+  const list=big?huge:small;
+  const phrase=list[Math.random()*list.length|0];
+  speakFr(phrase,big);
 }
+
 function testVoice(){
   muted=false;
   msg.textContent='Test… AndroidTTS='+!!window.AndroidTTS+' | speechSynthesis='+!!window.speechSynthesis;
@@ -156,7 +190,9 @@ function comedy(chain,size){
   if(chain>=2)comboFx(chain);
   [()=>tone(180,900,.3,'sawtooth',.1),()=>tone(900,90,.35,'square',.08),()=>[0,1,2,3].forEach(i=>tone(400+i*180,800+i*180,.08,'sine',.15,i*.07))][Math.random()*3|0]();
   const word=document.createElement('span');word.className='fx';
-  word.textContent=size>9?'KABOUM ! 🤯':['PAF ! 😜','SPLOTCH ! 🤪','MIAM ! 😋','BOING ! 🥳'][Math.random()*4|0];
+  word.textContent=size>9
+    ?['BOOM ! 🤯','OH LA LA ! 🔥','GÉNIAL ! 🌟'][Math.random()*3|0]
+    :['PAF ! 😜','SPLOTCH ! 🤪','MIAM ! 😋','BOING ! 🥳'][Math.random()*4|0];
   word.style.cssText=`left:50%;top:${30+Math.random()*40}%;font-size:${Math.min(30+chain*5+size,52)}px;color:#ffe17a;-webkit-text-stroke:1.5px #b8439a`;
   board.append(word);
   word.animate([{scale:0,rotate:'-30deg'},{scale:1.3,rotate:'10deg',offset:.3},{scale:1,rotate:'-5deg',offset:.7},{scale:1.6,opacity:0}],800).onfinish=()=>word.remove();
@@ -303,7 +339,7 @@ async function play(a,b){
   if(!found.length){swap(a,b);await wait(290);busy=false;return}
   moves--;
   await explode(found,chain,mega||!!star);await fall();
-  while((found=matches()).length){chain++;msg.textContent=['Joli !','Superbe !','Incroyable !'][Math.min(chain-2,2)]+' Combo ×'+chain;await explode(found,chain);await fall()}
+  while((found=matches()).length){chain++;msg.textContent=['Joli !','Énorme !','Tu déglingues !'][Math.min(chain-2,2)]+' Combo ×'+chain;await explode(found,chain);await fall()}
   const L=LEVELS[level];
   if(score>=L.score&&!ice.flat().some(Boolean)){
     level=(level+1)%500;saveLevel();
