@@ -30,6 +30,7 @@ h1{margin:0;font:800 36px 'Baloo 2',sans-serif;color:#ffe17a;text-shadow:0 4px #
 .spark{position:absolute;width:9px;height:9px;border-radius:50%;pointer-events:none;z-index:3}
 #msg{min-height:52px;margin:24px 0 8px}
 button{font:800 20px 'Baloo 2',sans-serif;border:0;border-radius:30px;padding:10px 34px;background:#ffe17a;color:#3a1761;box-shadow:0 5px #b8439a}
+button.small{padding:10px 16px;font-size:18px}
 </style>
 </head>
 <body>
@@ -38,7 +39,8 @@ button{font:800 20px 'Baloo 2',sans-serif;border:0;border-radius:30px;padding:10
 <div id="hud"></div>
 <div id="board"></div>
 <p id="msg"></p>
-<button onclick="testVoice()">🎤 Voix</button> <button id="again">Recommencer</button> <button aria-label="Activer ou couper le son" onclick="muted=!muted;this.textContent=muted?'🔇':'🔊'">🔊</button>
+<button onclick="testVoice()">🎤 Voix</button> <button id="again">Recommencer</button> <button aria-label="Activer ou couper le son" onclick="muted=!muted;this.textContent=muted?'🔇':'🔊'">🔊</button><br><br>
+<button class="small" onclick="exportLvl()">📤 Exporter</button> <button class="small" onclick="importLvl()">📥 Importer</button>
 </main>
 <script>
 const N=7,board=document.getElementById('board'),msg=document.getElementById('msg');
@@ -50,6 +52,7 @@ const LEVELS=Array.from({length:500},(_,i)=>{
 });
 let grid,ice,score,moves,level=0,busy,sel,audio;
 try{level=Math.min(499,+localStorage.getItem('friandises')||0)}catch(e){}
+function saveLevel(){try{localStorage.setItem('friandises',level)}catch(e){}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const at=(e,r,c)=>e.style.transform=`translate(${c*100}%,${r*100}%)`;
 const each=f=>{for(let r=0;r<N;r++)for(let c=0;c<N;c++)f(r,c)};
@@ -104,9 +107,36 @@ function party(){
   const s=document.createElement('span');s.className='fx';s.textContent='SÉRIE ×'+streak+' 🔥';s.style.cssText='left:50%;top:12%;color:#fff';board.append(s);
   s.animate([{scale:0},{scale:1.4,offset:.3},{scale:1,offset:.8},{opacity:0}],900).onfinish=()=>s.remove();
 }
+function comboFx(chain){
+  if(chain<2)return;
+  const h=(chain*70)%360;
+  const flash=document.createElement('div');
+  flash.style.cssText=`position:fixed;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle at 50% 50%,hsl(${h} 95% 65%) 0%,hsl(${(h+120)%360} 90% 55%) 40%,transparent 70%);opacity:0;mix-blend-mode:screen`;
+  document.body.append(flash);
+  flash.animate([{opacity:0},{opacity:.75,offset:.25},{opacity:0}],{duration:500,easing:'ease-out'}).onfinish=()=>flash.remove();
+  const amp=Math.min(chain*2,12);
+  document.body.animate([0,1,-1,.7,-.4,.2,0].map(v=>({transform:`translate(${v*amp}px,${-v*2}px)`})),{duration:450});
+  const t=document.createElement('div');
+  const sz=Math.min(70+chain*18,160);
+  t.style.cssText=`position:fixed;inset:0;z-index:9;display:grid;place-items:center;pointer-events:none;font:800 ${sz}px 'Baloo 2',sans-serif;color:hsl(${h} 95% 70%);-webkit-text-stroke:4px #fff;text-shadow:0 0 40px #ffe17a,0 0 80px hsl(${h} 95% 50%);text-align:center;line-height:1`;
+  t.innerHTML=`COMBO<br>×${chain}`;
+  document.body.append(t);
+  t.animate([{scale:0,rotate:'-30deg',opacity:0},{scale:1.4,rotate:'15deg',opacity:1,offset:.25},{scale:1,rotate:'-8deg',opacity:1,offset:.55},{scale:1.1,rotate:'5deg',opacity:1,offset:.75},{scale:2,rotate:'0deg',opacity:0}],{duration:1100,easing:'cubic-bezier(.2,1,.3,1)'}).onfinish=()=>t.remove();
+  for(let i=0;i<24;i++){
+    const p=document.createElement('div');
+    const ang=(i/24)*Math.PI*2,dist=150+Math.random()*100;
+    const px=Math.cos(ang)*dist,py=Math.sin(ang)*dist,ph=(h+i*15)%360;
+    p.style.cssText=`position:fixed;left:50%;top:50%;width:14px;height:14px;border-radius:50%;background:hsl(${ph} 95% 65%);box-shadow:0 0 12px hsl(${ph} 95% 65%);pointer-events:none;z-index:8`;
+    document.body.append(p);
+    p.animate([{transform:'translate(-50%,-50%) scale(0)'},{transform:`translate(calc(-50% + ${px}px),calc(-50% + ${py}px)) scale(1.2)`,offset:.6},{transform:`translate(calc(-50% + ${px}px),calc(-50% + ${py+150}px)) scale(0)`,opacity:0}],{duration:900,easing:'cubic-bezier(.2,.8,.4,1)'}).onfinish=()=>p.remove();
+  }
+  tone(80,40,.4,'sawtooth',.15);
+  tone(200,1200,.3,'square',.1,.05);
+}
 function comedy(chain,size){
   party();
   cheer(chain,size);
+  if(chain>=2)comboFx(chain);
   [()=>tone(180,900,.3,'sawtooth',.1),()=>tone(900,90,.35,'square',.08),()=>[0,1,2,3].forEach(i=>tone(400+i*180,800+i*180,.08,'sine',.15,i*.07))][Math.random()*3|0]();
   const word=document.createElement('span');word.className='fx';
   word.textContent=size>9?'KABOUM ! 🤯':['PAF ! 😜','SPLOTCH ! 🤪','MIAM ! 😋','BOING ! 🥳'][Math.random()*4|0];
@@ -125,26 +155,48 @@ POOL.splice(2,0,
   sweet(stick+'<g fill="#ff9fd0"><circle cx="15" cy="23" r="11"/><circle cx="35" cy="23" r="11"/><circle cx="25" cy="13" r="12"/><circle cx="25" cy="27" r="11"/></g>'+shine),
   sweet('<g stroke="#fff" stroke-width="1.5"><rect x="6" y="14" width="24" height="30" rx="9" fill="#ffc2da"/><rect x="21" y="6" width="24" height="30" rx="9" fill="#fff6e8"/></g>'+shine));
 const candy=k=>{const n=level+(((k-level)%5)+5)%5;return level<100?POOL[n%POOL.length]:magic(n)};
+let magicId=0;
 function magic(n){
-  const h=n*47%360,a=`hsl(${h} 95% 62%)`,b=`hsl(${(h+150)%360} 95% 75%)`;
-  const body=['M25 3L31 18L47 19L34 29L39 45L25 36L11 45L16 29L3 19L19 18Z','M25 4C55 4 55 46 25 46S-5 4 25 4Z','M25 2L42 17L36 43L14 43L8 17Z','M10 38C-2 30 6 15 16 17C18 2 39 3 37 17C50 17 50 40 36 39Q25 52 10 38Z','M25 4a21 21 0 1 0 .1 0ZM25 18a7 7 0 1 1-.1 0Z'][n%5];
-  const deco=[...Array(3+n%4)].map((_,j,all)=>{const t=j*6.28/all.length+n;return `<circle cx="${25+11*Math.cos(t)}" cy="${26+11*Math.sin(t)}" r="${2+n%3}" fill="${b}"/>`}).join('');
-  const swirl=n%2?`<path d="M25 26q6-2 4 5t-10 2t1-14t16 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`:'';
-  return `<svg viewBox="0 0 50 50" width="28" height="28"><path d="${body}" fill="${a}" fill-rule="evenodd" stroke="#fff" stroke-width="2"/>${deco}${swirl}</svg>`;
+  const gid='mg'+(magicId++);
+  const hue=(n*47)%360,hue2=(hue+35)%360,hue3=(hue+180)%360;
+  const c1=`hsl(${hue} 92% 60%)`,c2=`hsl(${hue2} 88% 42%)`,c3=`hsl(${hue} 95% 85%)`;
+  const kind=n%5;let content='';
+  if(kind===0)content=`<path d="M6 25L2 14L14 20H36L48 14L44 25L48 36L36 30H14L2 36Z" fill="url(#${gid})" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14 20V30M36 20V30" stroke="#fff" stroke-width="1.5" opacity=".7"/><circle cx="25" cy="25" r="6.5" fill="${c3}" stroke="#fff" stroke-width="1.5"/><circle cx="23" cy="23" r="2" fill="#fff" opacity=".6"/>`;
+  else if(kind===1)content=`<path d="M25 28V49" stroke="#f3d9a4" stroke-width="4.5" stroke-linecap="round"/><circle cx="25" cy="20" r="17" fill="url(#${gid})" stroke="#fff" stroke-width="2"/><path d="M25 20q5-2 3 4t-9 2t1-10t14 3t-4 14" fill="none" stroke="${c3}" stroke-width="2.8" stroke-linecap="round" opacity=".95"/>`;
+  else if(kind===2)content=`<path d="M25 3L30 17L45 18L34 28L38 44L25 35L12 44L16 28L5 18L20 17Z" fill="url(#${gid})" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="25" cy="26" r="4.5" fill="${c3}" opacity=".95"/><circle cx="23" cy="24" r="1.5" fill="#fff" opacity=".8"/>`;
+  else if(kind===3)content=`<path d="M25 45C4 32 2 14 11 9C17 5 23 10 25 16C27 10 33 5 39 9C48 14 46 32 25 45Z" fill="url(#${gid})" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M15 20q3-5 8-2" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>`;
+  else content=`<circle cx="25" cy="25" r="21" fill="url(#${gid})" stroke="#fff" stroke-width="2"/><path d="M25 25q7-2 5 7t-14 3t2-19t23 5" fill="none" stroke="${c3}" stroke-width="3.2" stroke-linecap="round"/>`;
+  const flash=`<ellipse cx="17" cy="14" rx="5" ry="2.5" transform="rotate(-30 17 14)" fill="#fff" opacity=".75"/>`;
+  return `<svg viewBox="0 0 50 50" width="28" height="28" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="${gid}" cx=".32" cy=".28" r=".8"><stop offset="0" stop-color="${c3}"/><stop offset=".45" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs>${content}${flash}</svg>`;
 }
 async function journey(){
-  const ms=Math.round(1000+2000*level/499),o=document.createElement('div');
-  o.style.cssText='position:fixed;inset:0;z-index:9;background:radial-gradient(#7b2f8f,#1d0a30);display:flex;flex-direction:column;align-items:center;justify-content:center';
+  const ms=2000;
+  const o=document.createElement('div');
+  o.style.cssText='position:fixed;inset:0;z-index:9;background:radial-gradient(circle,#8b3fb0,#1d0a30 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden';
   const pt=i=>[150+95*Math.sin((level+i)*1.3),190-i*65];
   const stops=[-3,-2,-1,0,1,2,3].map(i=>{const [x,y]=pt(i),n=level+i;return n<0||n>499?'':`<circle cx="${x}" cy="${y}" r="${i?17:23}" fill="${i<0?'#ff5d9e':i?'#6d5b86':'#ffd23f'}" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="800" fill="${i?'#fff':'#3a1761'}">${n+1}</text>`}).join('');
   const line=[-3,-2,-1,0,1,2,3].map(i=>pt(i).join(' ')).join('L');
   const [ax,ay]=pt(-1),[bx,by]=pt(0);
-  o.innerHTML=`<h1>Niveau ${level+1}</h1><div class="star" style="width:130px;height:130px;font-size:100px;line-height:130px;filter:drop-shadow(0 0 20px #ffe17a)">${candy((level+4)%5).replace('width="28" height="28"','width="130" height="130"')}</div><svg viewBox="0 0 300 410" style="width:min(80vw,42vh)"><path d="M${line}" fill="none" stroke="#ffe17a" stroke-width="9" stroke-dasharray="2 14" stroke-linecap="round"/>${stops}<g class="me"><circle r="12" fill="#fff" stroke="#e8173d" stroke-width="6"/></g></svg>`;
+  const starHtml=candy((level+4)%5).replace('width="28" height="28"','width="130" height="130"');
+  o.innerHTML=`<h1 style="font-size:44px;margin-bottom:8px">Niveau ${level+1}</h1><div class="star" style="width:130px;height:130px;filter:drop-shadow(0 0 30px #ffe17a) drop-shadow(0 0 60px #ffe17a);">${starHtml}</div><svg viewBox="0 0 300 410" style="width:min(80vw,42vh)"><path d="M${line}" fill="none" stroke="#ffe17a" stroke-width="9" stroke-dasharray="2 14" stroke-linecap="round"/>${stops}<g class="me"><circle r="12" fill="#fff" stroke="#e8173d" stroke-width="6"/></g></svg>`;
   document.body.append(o);
-  o.querySelector('.me').animate([{transform:`translate(${ax}px,${ay}px)`},{transform:`translate(${(ax+bx)/2}px,${(ay+by)/2-50}px)`},{transform:`translate(${bx}px,${by-30}px)`}],{duration:ms*.8,fill:'forwards',easing:'ease-in-out'});
-  o.querySelector('.star').animate([{scale:0,rotate:'-200deg'},{scale:1.25,rotate:'10deg'},{scale:1,rotate:'0deg'}],{duration:ms*.7});
-  [523,659,784,1047,1319].forEach((q,i)=>tone(q,q,.3,'triangle',.1,i*ms/7000));
-  await wait(ms);o.remove();
+  for(let i=0;i<44;i++){
+    const c=document.createElement('div');const hue=Math.random()*360;
+    c.style.cssText=`position:absolute;left:${Math.random()*100}%;top:-20px;width:10px;height:14px;background:hsl(${hue} 90% 60%);border-radius:2px;pointer-events:none`;
+    o.append(c);
+    c.animate([{transform:'translateY(0) rotate(0deg)'},{transform:`translateY(${350+Math.random()*450}px) rotate(${720+Math.random()*720}deg)`,opacity:0}],{duration:ms*.9,delay:i*15,easing:'cubic-bezier(.3,.6,.7,1)',fill:'forwards'});
+  }
+  const flash=document.createElement('div');
+  flash.style.cssText='position:absolute;inset:0;pointer-events:none;background:linear-gradient(45deg,#ff0080,#ff8c00,#ffe17a,#4ade80,#3b82f6,#a855f7);opacity:0;mix-blend-mode:screen';
+  o.append(flash);
+  flash.animate([{opacity:0},{opacity:.85,offset:.1},{opacity:0}],{duration:600});
+  o.querySelector('h1').animate([{scale:0,rotate:'-10deg'},{scale:1.2,rotate:'5deg',offset:.55},{scale:1,rotate:'0deg'}],{duration:650,easing:'cubic-bezier(.2,1.4,.4,1)',fill:'both'});
+  o.querySelector('.star').animate([{scale:0,rotate:'-360deg'},{scale:1.45,rotate:'0deg',offset:.4},{scale:1,rotate:'15deg',offset:.65},{scale:1.08,rotate:'-5deg',offset:.85},{scale:1,rotate:'0deg'}],{duration:ms*.85,easing:'cubic-bezier(.2,1,.3,1)',fill:'forwards'});
+  o.querySelector('.me').animate([{transform:`translate(${ax}px,${ay}px)`},{transform:`translate(${(ax+bx)/2}px,${(ay+by)/2-70}px)`,offset:.5},{transform:`translate(${bx}px,${by-40}px)`}],{duration:ms*.85,fill:'forwards',easing:'ease-in-out'});
+  [523,659,784,1047,1319,1568].forEach((q,i)=>tone(q,q,.35,'triangle',.12,i*ms/8000));
+  [1568,1319,1047,1319].forEach((q,i)=>tone(q,q,.15,'sine',.08,ms*.6+i*.1));
+  await wait(ms-300);
+  o.animate([{opacity:1},{opacity:0}],{duration:300}).onfinish=()=>o.remove();
 }
 function gem(r,c,k=Math.random()*5|0){
   const e=document.createElement('div');e.className='g';e.innerHTML='<i>'+candy(k)+'</i>';
@@ -236,8 +288,16 @@ async function play(a,b){
   await explode(found,chain,mega||!!star);await fall();
   while((found=matches()).length){chain++;msg.textContent=['Joli !','Superbe !','Incroyable !'][Math.min(chain-2,2)]+' Combo ×'+chain;await explode(found,chain);await fall()}
   const L=LEVELS[level];
-  if(score>=L.score&&!ice.flat().some(Boolean)){level=(level+1)%500;try{localStorage.setItem('friandises',level)}catch(e){}msg.textContent='Niveau réussi !';beep(600);await journey();start()}
-  else if(!moves){msg.textContent='Plus de coups. Touche Recommencer.';if(level>=100){fail();msg.textContent='Perdu ! Retour au niveau '+(level+1)+'.'}}
+  if(score>=L.score&&!ice.flat().some(Boolean)){
+    level=(level+1)%500;saveLevel();
+    msg.textContent='Niveau réussi !';beep(600);
+    await journey();
+    start();
+  }
+  else if(!moves){
+    msg.textContent='Plus de coups. Touche Recommencer.';
+    if(level>=100){fail();msg.textContent='Perdu ! Retour au niveau '+(level+1)+'.'}
+  }
   else{if(!possible()){start();msg.textContent='Aucun coup possible, niveau relancé.'}busy=false}
 }
 function decor(){
@@ -255,6 +315,7 @@ function decor(){
 }
 function start(){
   decor();
+  saveLevel();
   const L=LEVELS[level];
   do{
     board.innerHTML='';grid=[...Array(N)].map(()=>Array(N).fill(null));
@@ -283,7 +344,37 @@ board.onpointermove=e=>{
   if(near(from,p)){const a=from;unsel();play(a,p)}
 };
 function unsel(){if(sel)grid[sel[0]][sel[1]].e.classList.remove('sel');sel=from=null}
-function fail(){level-=level%10;try{localStorage.setItem('friandises',level)}catch(e){}}
+function fail(){
+  const drop = level >= 100 ? 5 : 10;
+  level = Math.max(0, level - drop);
+  saveLevel();
+}
+/* ===== NOUVEAU : Exporter / Importer le niveau ===== */
+function exportLvl(){
+  const current = level + 1;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(String(current)).then(()=>{
+      msg.innerHTML='📋 Niveau <b>'+current+'</b> copié dans le presse-papier !<br><small>Note-le quelque part, puis Importe après réinstallation.</small>';
+    }).catch(()=>{
+      const v = prompt('Ton niveau actuel (note-le) :', current);
+    });
+  } else {
+    prompt('Ton niveau actuel (note-le) :', current);
+  }
+}
+function importLvl(){
+  const v = prompt('Entre ton niveau (1 à 500) :', level + 1);
+  if(v === null) return;
+  const n = parseInt(v, 10);
+  if(isNaN(n) || n < 1 || n > 500){
+    msg.textContent = 'Numéro invalide (1 à 500).';
+    return;
+  }
+  level = n - 1;
+  saveLevel();
+  start();
+  msg.textContent = 'Niveau ' + n + ' importé !';
+}
 document.getElementById('again').onclick=()=>{
   if(busy&&moves)return;
   if(level>=100&&moves&&moves<LEVELS[level].moves)fail();
